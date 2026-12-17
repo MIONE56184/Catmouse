@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🐱 Кошка и Мышка — Открытый мир</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; touch-action: none;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1a1a2e; color: #fff; user-select: none;
+  }
+  #gameCanvas { display: block; width: 100vw; height: 100vh; }
+
+  #hud {
+    position: fixed; top: 10px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10; gap: 8px; flex-wrap: wrap;
+  }
+  .hud-box {
+    background: rgba(0,0,0,0.55); border: 1px solid rgba(255,215,0,0.5);
+    border-radius: 12px; padding: 6px 12px; font-weight: bold;
+    font-size: 15px; text-shadow: 0 0 8px #ffd700;
+  }
+  #moneyBox { color: #ffd700; }
+  #timeBox { color: #7cfc00; }
+  #diffBox { color: #ff8c00; font-size: 13px; }
+
+  #shopBtn {
+    position: fixed; bottom: 14px; right: 14px; z-index: 20;
+    padding: 14px 20px; font-size: 18px; font-weight: bold;
+    border: none; border-radius: 50px; cursor: pointer;
+    background: linear-gradient(180deg, #ffe14d, #ffb400 60%, #e69500);
+    color: #2b1b00; box-shadow: 0 4px 0 #a06c00, 0 0 25px rgba(255,200,0,0.8);
+  }
+  #shopBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #a06c00; }
+
+  #menuOverlay, #gameOverOverlay, #shopOverlay {
+    position: fixed; inset: 0; z-index: 30;
+    background: rgba(5, 5, 25, 0.92);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px; text-align: center; overflow-y: auto;
+  }
+  #gameOverOverlay, #shopOverlay { display: none; }
+
+  h1 {
+    font-size: 26px; margin: 0 0 10px;
+    background: linear-gradient(90deg, #ffd700, #ff6b9d, #00d4ff, #ffd700);
+    background-size: 300% auto; -webkit-background-clip: text; background-clip: text;
+    color: transparent; animation: shine 3s linear infinite;
+  }
+  @keyframes shine { to { background-position: 300% center; } }
+
+  .subtitle { font-size: 13px; color: #ccc; margin-bottom: 10px; }
+  .section-title { font-size: 16px; color: #ffd700; margin: 12px 0 6px; font-weight: bold; }
+
+  .loc-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .loc-btn {
+    padding: 10px 14px; font-size: 15px; font-weight: bold; cursor: pointer;
+    border: 2px solid rgba(255,215,0,0.4); border-radius: 14px;
+    background: rgba(255,255,255,0.08); color: #fff;
+  }
+  .loc-btn.selected { border-color: #ffd700; background: rgba(255,215,0,0.2); box-shadow: 0 0 15px rgba(255,215,0,0.6); }
+
+  .diff-btn {
+    width: 90%; max-width: 320px; padding: 12px; margin: 5px 0;
+    font-size: 16px; font-weight: bold; cursor: pointer;
+    border: none; border-radius: 14px; color: #fff;
+  }
+  .diff-btn.easy { background: linear-gradient(180deg, #4ade80, #16a34a); box-shadow: 0 4px 0 #0f6b30; }
+  .diff-btn.medium { background: linear-gradient(180deg, #fbbf24, #d97706); box-shadow: 0 4px 0 #92400e; }
+  .diff-btn.hard { background: linear-gradient(180deg, #f87171, #dc2626); box-shadow: 0 4px 0 #991b1b; }
+  .diff-btn:active { transform: translateY(3px); box-shadow: none; }
+
+  .back-btn {
+    margin-top: 14px; padding: 12px 24px; font-size: 16px; font-weight: bold;
+    border: none; border-radius: 12px; cursor: pointer;
+    background: linear-gradient(180deg, #6b8cff, #3a5bd9); color: #fff;
+    box-shadow: 0 4px 0 #223a8a;
+  }
+
+  #shopOverlay { justify-content: flex-start; padding-top: 30px; }
+  .shop-title { font-size: 24px; color: #ffd700; margin-bottom: 4px; }
+  .shop-money { font-size: 18px; color: #7cfc00; margin-bottom: 14px; }
+  .shop-item {
+    width: 92%; max-width: 360px; display: flex; align-items: center; gap: 10px;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,215,0,0.4);
+    border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; text-align: left;
+  }
+  .shop-item .icon { font-size: 28px; }
+  .shop-item .info { flex: 1; }
+  .shop-item .info .name { font-size: 15px; font-weight: bold; }
+  .shop-item .info .desc { font-size: 12px; color: #aaa; }
+  .shop-item .buy-btn {
+    padding: 8px 12px; font-size: 14px; font-weight: bold; border: none;
+    border-radius: 10px; cursor: pointer; color: #2b1b00;
+    background: linear-gradient(180deg, #ffe14d, #ffb400);
+    box-shadow: 0 3px 0 #a06c00;
+  }
+  .shop-item .buy-btn:disabled { background: #555; color: #999; box-shadow: none; cursor: not-allowed; }
+  .shop-item.owned { border-color: #4ade80; }
+  .shop-item .buy-btn.owned { background: #16a34a; color: #fff; box-shadow: none; }
+
+  #gameOverOverlay h2 { font-size: 28px; color: #ff4d4d; margin-bottom: 8px; }
+  #gameOverOverlay p { font-size: 16px; margin: 4px 0; }
+  #restartBtn {
+    margin-top: 16px; padding: 14px 30px; font-size: 18px; font-weight: bold;
+    border: none; border-radius: 14px; cursor: pointer; color: #fff;
+    background: linear-gradient(180deg, #ff6b6b, #e74c3c 60%, #b03a2e);
+    box-shadow: 0 4px 0 #7b241c, 0 0 25px rgba(255,60,60,0.8);
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud">
+  <div class="hud-box" id="moneyBox">💵 $0</div>
+  <div class="hud-box" id="timeBox">⏱ 0.0 с</div>
+  <div class="hud-box" id="diffBox">Сложность: —</div>
+</div>
+
+<button id="shopBtn" onclick="openShop()">🛒 Магазин</button>
+
+<div id="menuOverlay">
+  <h1>🐱 Кошка и Мышка 🐭</h1>
+  <div class="subtitle">Води пальцем — мышка плавно бежит за пальцем.<br>Кошка умная: обходит препятствия и предсказывает!</div>
+
+  <div class="section-title">🌍 Выбери локацию</div>
+  <div class="loc-row">
+    <button class="loc-btn selected" data-loc="field" onclick="selectLocation('field')">🏡 Поле</button>
+    <button class="loc-btn" data-loc="kitchen" onclick="selectLocation('kitchen')">🍳 Кухня</button>
+    <button class="loc-btn" data-loc="home" onclick="selectLocation('home')">🏠 Кабинет</button>
+  </div>
+
+  <div class="section-title">🎚 Выбери сложность</div>
+  <button class="diff-btn easy" onclick="startGame('easy')">🟢 Лёгкий — $100 / мин</button>
+  <button class="diff-btn medium" onclick="startGame('medium')">🟡 Средний — $500 / мин</button>
+  <button class="diff-btn hard" onclick="startGame('hard')">🔴 Сложный — $1000 / мин</button>
+
+  <div class="subtitle" style="margin-top:12px;">🧀 Лови сыр — бонусные деньги!</div>
+</div>
+
+<div id="gameOverOverlay">
+  <h2>😿 Тебя поймали!</h2>
+  <p id="finalTime">Ты продержался: 0.0 с</p>
+  <p id="finalMoney">Заработано: $0</p>
+  <button id="restartBtn" onclick="restartSame()">Заново</button>
+  <button class="back-btn" onclick="backToMenu()">В меню</button>
+</div>
+
+<div id="shopOverlay">
+  <div class="shop-title">🛒 Магазин бафов</div>
+  <div class="shop-money" id="shopMoney">У тебя: $0</div>
+  <div id="shopList"></div>
+  <button class="back-btn" onclick="closeShop()">Назад к игре</button>
+</div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+  function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const WORLD = { w: 2400, h: 1800 };
+
+  // ===== Генератор препятствий =====
+  function generateObstacles(gridCols, gridRows, cellW, cellH, minW, maxW, minH, maxH, types) {
+    const arr = [];
+    for (let gy = 0; gy < gridRows; gy++) {
+      for (let gx = 0; gx < gridCols; gx++) {
+        if (Math.random() < 0.10) continue;
+        const cx = gx * cellW + cellW / 2;
+        const cy = gy * cellH + cellH / 2;
+        const w = minW + Math.random() * (maxW - minW);
+        const h = minH + Math.random() * (maxH - minH);
+        const x = Math.max(40, Math.min(WORLD.w - w - 40, cx - w / 2 + (Math.random() - 0.5) * 30));
+        const y = Math.max(40, Math.min(WORLD.h - h - 40, cy - h / 2 + (Math.random() - 0.5) * 30));
+        arr.push({ x, y, w, h, type: types[Math.floor(Math.random() * types.length)] });
+      }
+    }
+    return arr;
+  }
+
+  function generateLocationObstacles(locId) {
+    if (locId === 'field') {
+      return [
+        ...generateObstacles(6, 5, 400, 360, 60, 90, 60, 90, ['tree']),
+        ...generateObstacles(7, 6, 340, 300, 40, 60, 40, 60, ['stump'])
+      ];
+    } else if (locId === 'kitchen') {
+      return [
+        ...generateObstacles(5, 4, 480, 450, 180, 280, 90, 130, ['table', 'counter']),
+        ...generateObstacles(5, 5, 480, 360, 130, 200, 130, 200, ['fridge'])
+      ];
+    } else {
+      return [
+        ...generateObstacles(5, 4, 480, 450, 180, 280, 100, 140, ['sofa', 'desk']),
+        ...generateObstacles(5, 5, 480, 360, 100, 150, 100, 150, ['tv'])
+      ];
+    }
+  }
+
+  const LOCATIONS = {
+    field: { name: 'Поле', bg: '#4caf50', grid: 'rgba(255,255,255,0.05)', obstacles: [] },
+    kitchen: { name: 'Кухня', bg: '#d7ccc8', grid: 'rgba(0,0,0,0.06)', obstacles: [] },
+    home: { name: 'Кабинет', bg: '#b0a18f', grid: 'rgba(0,0,0,0.07)', obstacles: [] }
+  };
+
+  let currentLocation = 'field';
+
+  Object.keys(LOCATIONS).forEach(id => {
+    LOCATIONS[id].obstacles = generateLocationObstacles(id);
+  });
+
+  function regenerateMap(locId) {
+    LOCATIONS[locId].obstacles = generateLocationObstacles(locId);
+  }
+
+  // ===== Кошка =====
+  const catImg = new Image();
+  catImg.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+      <defs>
+        <radialGradient id="fur" cx="50%" cy="40%" r="60%">
+          <stop offset="0%" stop-color="#d9d2c5"/><stop offset="55%" stop-color="#8f8778"/><stop offset="100%" stop-color="#4f4a40"/>
+        </radialGradient>
+        <radialGradient id="belly" cx="50%" cy="70%" r="55%">
+          <stop offset="0%" stop-color="#f2ede2"/><stop offset="100%" stop-color="#cfc7b6"/>
+        </radialGradient>
+      </defs>
+      <g>
+        <polygon points="55,70 75,25 100,60" fill="#6f685c"/>
+        <polygon points="145,70 125,25 100,60" fill="#6f685c"/>
+        <polygon points="62,63 77,37 93,60" fill="#e6b7b7"/>
+        <polygon points="138,63 123,37 107,60" fill="#e6b7b7"/>
+        <ellipse cx="100" cy="125" rx="52" ry="58" fill="url(#fur)"/>
+        <ellipse cx="100" cy="140" rx="34" ry="36" fill="url(#belly)"/>
+        <circle cx="100" cy="82" r="34" fill="url(#fur)"/>
+        <path d="M78 66 q10 -6 20 0 M102 66 q10 -6 20 0 M70 86 q10 6 20 0 M110 86 q10 6 20 0" stroke="#3d382f" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <circle cx="88" cy="82" r="6" fill="#f2c14e"/><circle cx="112" cy="82" r="6" fill="#f2c14e"/>
+        <circle cx="88" cy="82" r="2.6" fill="#111"/><circle cx="112" cy="82" r="2.6" fill="#111"/>
+        <path d="M100 90 l-4 4 h8 z" fill="#e08a8a"/>
+        <path d="M96 96 q4 4 8 0" stroke="#3d382f" stroke-width="2" fill="none"/>
+        <path d="M72 90 l16 2 M128 90 l-16 2 M72 98 l16 -1 M128 98 l-16 -1" stroke="#f5f1e8" stroke-width="1.5" fill="none"/>
+        <ellipse cx="72" cy="176" rx="14" ry="9" fill="#8f8778"/>
+        <ellipse cx="128" cy="176" rx="14" ry="9" fill="#8f8778"/>
+        <path d="M150 150 q26 10 12 34" stroke="#6f685c" stroke-width="10" fill="none" stroke-linecap="round"/>
+      </g>
+    </svg>
+  `);
+  let catImgReady = false;
+  catImg.onload = () => { catImgReady = true; };
+
+  // ===== Звук =====
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playSqueak() {
+    if (audioCtx.state === 'suspended') return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(1200, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(1900, audioCtx.currentTime + 0.08);
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.1);
+  }
+  function playMeow() {
+    if (audioCtx.state === 'suspended') return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(650, audioCtx.currentTime);
+    o.frequency.linearRampToValueAtTime(900, audioCtx.currentTime + 0.15);
+    o.frequency.linearRampToValueAtTime(500, audioCtx.currentTime + 0.35);
+    g.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.4);
+  }
+  function playCatch() {
+    if (audioCtx.state === 'suspended') return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(400, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.4);
+    g.gain.setValueAtTime(0.2, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.5);
+  }
+  function playCoin() {
+    if (audioCtx.state === 'suspended') return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(900, audioCtx.currentTime);
+    o.frequency.setValueAtTime(1300, audioCtx.currentTime + 0.08);
+    g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.15);
+  }
+
+  // ===== Бафы =====
+  const BUFFS = [
+    { id: 'magnet', icon: '🧲', name: 'Магнит сыра', desc: 'Кошка медленнее на 15%', price: 1000, once: true },
+    { id: 'shoes', icon: '🐾', name: 'Тапки-скороходы', desc: 'Мышка ещё быстрее', price: 1200, once: true },
+    { id: 'time', icon: '⏱', name: 'Запас времени', desc: '+1 сек неуязвимости на старте', price: 800, once: true },
+    { id: 'cheese', icon: '🧀', name: 'Двойной сыр', desc: '×2 к доходу в минуту', price: 2000, once: true },
+    { id: 'shield', icon: '🛡', name: 'Щит', desc: 'Один раз спасает от поимки', price: 2500, once: false }
+  ];
+
+  let ownedBuffs = {};
+  let totalMoney = 0;
+  function loadProgress() {
+    try {
+      const data = JSON.parse(localStorage.getItem('catmouse_progress') || '{}');
+      ownedBuffs = data.ownedBuffs || {};
+      totalMoney = data.totalMoney || 0;
+    } catch(e) {}
+  }
+  function saveProgress() {
+    try { localStorage.setItem('catmouse_progress', JSON.stringify({ ownedBuffs, totalMoney })); } catch(e) {}
+  }
+  loadProgress();
+
+  // ===== Состояние =====
+  let gameState = 'menu';
+  let difficulty = 'medium';
+  let gameTime = 0;
+  let moneyThisRun = 0;
+  let incomePerSec = 500 / 60;
+  let shieldActive = false;
+
+  let mouse = { x: 0, y: 0, r: 22 };
+  let cat = { x: 0, y: 0, r: 34, speed: 3.2, facingLeft: false };
+  let target = { x: 0, y: 0, active: false };
+  let cheese = null;
+  let cheeseTimer = 12;
+  let particles = [];
+
+  let camera = { x: 0, y: 0 };
+
+  // ===== Поиск пути (BFS по сетке) =====
+  const GRID = 60; // размер клетки для BFS
+  let pathGridCols = Math.ceil(WORLD.w / GRID);
+  let pathGridRows = Math.ceil(WORLD.h / GRID);
+  let blockedGrid = new Uint8Array(pathGridCols * pathGridRows);
+
+  function rebuildBlockedGrid() {
+    blockedGrid.fill(0);
+    const loc = LOCATIONS[currentLocation];
+    for (const o of loc.obstacles) {
+      const x0 = Math.max(0, Math.floor((o.x - 30) / GRID));
+      const x1 = Math.min(pathGridCols - 1, Math.floor((o.x + o.w + 30) / GRID));
+      const y0 = Math.max(0, Math.floor((o.y - 30) / GRID));
+      const y1 = Math.min(pathGridRows - 1, Math.floor((o.y + o.h + 30) / GRID));
+      for (let gy = y0; gy <= y1; gy++) {
+        for (let gx = x0; gx <= x1; gx++) {
+          blockedGrid[gy * pathGridCols + gx] = 1;
+        }
+      }
+    }
+  }
+
+  function findPath(sx, sy, tx, ty) {
+    // переводим в координаты сетки
+    const sGx = Math.max(0, Math.min(pathGridCols - 1, Math.floor(sx / GRID)));
+    const sGy = Math.max(0, Math.min(pathGridRows - 1, Math.floor(sy / GRID)));
+    const tGx = Math.max(0, Math.min(pathGridCols - 1, Math.floor(tx / GRID)));
+    const tGy = Math.max(0, Math.min(pathGridRows - 1, Math.floor(ty / GRID)));
+
+    if (sGx === tGx && sGy === tGy) return null;
+
+    const total = pathGridCols * pathGridRows;
+    const prev = new Int32Array(total).fill(-1);
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let qh = 0, qt = 0;
+
+    const startIdx = sGy * pathGridCols + sGx;
+    const targetIdx = tGy * pathGridCols + tGx;
+
+    queue[qt++] = startIdx;
+    visited[startIdx] = 1;
+
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    let found = false;
+
+    while (qh < qt) {
+      const cur = queue[qh++];
+      if (cur === targetIdx) { found = true; break; }
+      const cgx = cur % pathGridCols;
+      const cgy = Math.floor(cur / pathGridCols);
+
+      for (const [dx, dy] of dirs) {
+        const nx = cgx + dx;
+        const ny = cgy + dy;
+        if (nx < 0 || ny < 0 || nx >= pathGridCols || ny >= pathGridRows) continue;
+        const ni = ny * pathGridCols + nx;
+        if (visited[ni]) continue;
+        if (blockedGrid[ni] && ni !== targetIdx) continue;
+        visited[ni] = 1;
+        prev[ni] = cur;
+        queue[qt++] = ni;
+      }
+    }
+
+    if (!found) return null;
+
+    // восстанавливаем путь
+    const path = [];
+    let cur = targetIdx;
+    while (cur !== startIdx && cur !== -1) {
+      path.push({ x: (cur % pathGridCols) * GRID + GRID / 2, y: Math.floor(cur / pathGridCols) * GRID + GRID / 2 });
+      cur = prev[cur];
+    }
+    path.reverse();
+    return path;
+  }
+
+  let catPath = null;
+  let catPathTimer = 0;
+
+  function screenToWorld(sx, sy) { return { x: sx + camera.x, y: sy + camera.y }; }
+  function updateTarget(e) {
+    const rect = canvas.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    const sx = t.clientX - rect.left;
+    const sy = t.clientY - rect.top;
+    const w = screenToWorld(sx, sy);
+    target.x = w.x; target.y = w.y; target.active = true;
+  }
+  canvas.addEventListener('touchstart', (e) => { e.preventDefault(); updateTarget(e); }, { passive: false });
+  canvas.addEventListener('touchmove', (e) => { e.preventDefault(); updateTarget(e); }, { passive: false });
+  canvas.addEventListener('mousemove', (e) => { updateTarget(e); });
+  canvas.addEventListener('mousedown', (e) => { updateTarget(e); });
+
+  function selectLocation(id) {
+    currentLocation = id;
+    regenerateMap(id);
+    rebuildBlockedGrid();
+    document.querySelectorAll('.loc-btn').forEach(b => {
+      b.classList.toggle('selected', b.dataset.loc === id);
+    });
+  }
+
+  const DIFF = {
+    easy:   { incomePerMin: 100,  catSpeed: 3.2, follow: 0.12, label: 'Лёгкий',  cheeseBonus: 50 },
+    medium: { incomePerMin: 500,  catSpeed: 3.8, follow: 0.15, label: 'Средний', cheeseBonus: 100 },
+    hard:   { incomePerMin: 1000, catSpeed: 4.6, follow: 0.18, label: 'Сложный', cheeseBonus: 150 }
+  };
+
+  function startGame(diff) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    difficulty = diff;
+    const cfg = DIFF[diff];
+    incomePerSec = cfg.incomePerMin / 60;
+    if (ownedBuffs.cheese) incomePerSec *= 2;
+
+    regenerateMap(currentLocation);
+    rebuildBlockedGrid();
+
+    gameState = 'playing';
+    gameTime = 0;
+    moneyThisRun = 0;
+    shieldActive = !!ownedBuffs.shield;
+    catPath = null;
+    catPathTimer = 0;
+
+    let mx = WORLD.w / 2, my = WORLD.h / 2;
+    if (isBlocked(mx, my, 40)) { mx = 120; my = 120; }
+    mouse.x = mx; mouse.y = my;
+    target.x = mouse.x; target.y = mouse.y; target.active = false;
+
+    const angle = Math.random() * Math.PI * 2;
+    cat.x = Math.max(100, Math.min(WORLD.w - 100, mouse.x + Math.cos(angle) * 800));
+    cat.y = Math.max(100, Math.min(WORLD.h - 100, mouse.y + Math.sin(angle) * 800));
+    if (isBlocked(cat.x, cat.y, cat.r)) {
+      // если кошка попала в препятствие — телепортируем в свободное место
+      for (let t = 0; t < 50; t++) {
+        const rx = 120 + Math.random() * (WORLD.w - 240);
+        const ry = 120 + Math.random() * (WORLD.h - 240);
+        if (!isBlocked(rx, ry, cat.r)) { cat.x = rx; cat.y = ry; break; }
+      }
+    }
+
+    cat.speed = cfg.catSpeed;
+    if (ownedBuffs.magnet) cat.speed *= 0.85;
+
+    cheese = null;
+    cheeseTimer = 8;
+    particles = [];
+
+    camera.x = mouse.x - W / 2;
+    camera.y = mouse.y - H / 2;
+
+    document.getElementById('menuOverlay').style.display = 'none';
+    document.getElementById('gameOverOverlay').style.display = 'none';
+    document.getElementById('diffBox').innerText = `Сложность: ${cfg.label} ($${cfg.incomePerMin}/мин) | ${LOCATIONS[currentLocation].name}`;
+    document.getElementById('moneyBox').innerText = `💵 $${Math.floor(totalMoney)}`;
+    document.getElementById('timeBox').innerText = `⏱ 0.0 с`;
+    document.getElementById('shopBtn').style.display = 'block';
+  }
+
+  function restartSame() { startGame(difficulty); }
+  function backToMenu() {
+    gameState = 'menu';
+    document.getElementById('gameOverOverlay').style.display = 'none';
+    document.getElementById('menuOverlay').style.display = 'flex';
+    document.getElementById('shopBtn').style.display = 'none';
+  }
+
+  function gameOver() {
+    gameState = 'gameover';
+    playCatch();
+    totalMoney += moneyThisRun;
+    saveProgress();
+    document.getElementById('finalTime').innerText = `Ты продержался: ${gameTime.toFixed(1)} с`;
+    document.getElementById('finalMoney').innerText = `Заработано: $${Math.floor(moneyThisRun)}`;
+    document.getElementById('gameOverOverlay').style.display = 'flex';
+    document.getElementById('shopBtn').style.display = 'none';
+  }
+
+  function openShop() {
+    if (gameState === 'gameover') return;
+    gameState = 'shop';
+    document.getElementById('shopOverlay').style.display = 'flex';
+    renderShop();
+  }
+  function closeShop() {
+    gameState = 'playing';
+    document.getElementById('shopOverlay').style.display = 'none';
+  }
+  function renderShop() {
+    document.getElementById('shopMoney').innerText = `У тебя: $${Math.floor(totalMoney + moneyThisRun)}`;
+    const list = document.getElementById('shopList');
+    list.innerHTML = '';
+    BUFFS.forEach(b => {
+      const owned = !!ownedBuffs[b.id];
+      const div = document.createElement('div');
+      div.className = 'shop-item' + (owned && b.once ? ' owned' : '');
+      const canBuy = !owned && (totalMoney + moneyThisRun) >= b.price;
+      div.innerHTML = `
+        <div class="icon">${b.icon}</div>
+        <div class="info">
+          <div class="name">${b.name}</div>
+          <div class="desc">${b.desc}</div>
+        </div>
+        <button class="buy-btn ${owned && b.once ? 'owned' : ''}" onclick="buyBuff('${b.id}')" ${canBuy ? '' : 'disabled'}>
+          ${owned && b.once ? 'Куплено' : '$' + b.price}
+        </button>
+      `;
+      list.appendChild(div);
+    });
+  }
+  function buyBuff(id) {
+    const b = BUFFS.find(x => x.id === id);
+    if (!b) return;
+    if (b.once && ownedBuffs[id]) return;
+    if (totalMoney + moneyThisRun < b.price) return;
+    totalMoney -= b.price;
+    ownedBuffs[id] = b.once ? true : (ownedBuffs[id] || 0) + 1;
+    saveProgress();
+    renderShop();
+    document.getElementById('moneyBox').innerText = `💵 $${Math.floor(totalMoney + moneyThisRun)}`;
+  }
+
+  function resolveCircleRect(cx, cy, r, rect) {
+    const nx = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const ny = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - nx;
+    const dy = cy - ny;
+    const dist = Math.hypot(dx, dy);
+    if (dist < r) {
+      if (dist === 0) return { x: cx, y: rect.y - r };
+      const push = r - dist;
+      return { x: cx + (dx / dist) * push, y: cy + (dy / dist) * push };
+    }
+    return { x: cx, y: cy };
+  }
+  function resolveObstacles(pos, r) {
+    const loc = LOCATIONS[currentLocation];
+    let p = { x: pos.x, y: pos.y };
+    for (const o of loc.obstacles) p = resolveCircleRect(p.x, p.y, r, o);
+    p.x = Math.max(r, Math.min(WORLD.w - r, p.x));
+    p.y = Math.max(r, Math.min(WORLD.h - r, p.y));
+    return p;
+  }
+
+  function isBlocked(x, y, r) {
+    const loc = LOCATIONS[currentLocation];
+    for (const o of loc.obstacles) {
+      if (x > o.x - r && x < o.x + o.w + r && y > o.y - r && y < o.y + o.h + r) return true;
+    }
+    return false;
+  }
+
+  let lastTime = performance.now();
+  let squeakCooldown = 0;
+  let meowCooldown = 0;
+
+  function loop(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    lastTime = now;
+    if (gameState === 'playing') updateGame(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function updateGame(dt) {
+    gameTime += dt;
+    const earn = incomePerSec * dt;
+    moneyThisRun += earn;
+    document.getElementById('timeBox').innerText = `⏱ ${gameTime.toFixed(1)} с`;
+    document.getElementById('moneyBox').innerText = `💵 $${Math.floor(totalMoney + moneyThisRun)}`;
+
+    cheeseTimer -= dt;
+    if (!cheese && cheeseTimer <= 0) {
+      let tries = 0, cx, cy;
+      while (tries < 40) {
+        cx = 120 + Math.random() * (WORLD.w - 240);
+        cy = 120 + Math.random() * (WORLD.h - 240);
+        if (!isBlocked(cx, cy, 30)) break;
+        tries++;
+      }
+      cheese = { x: cx, y: cy };
+      cheeseTimer = 15;
+    }
+
+    // Мышка
+    if (target.active) {
+      const cfg = DIFF[difficulty];
+      const follow = ownedBuffs.shoes ? Math.min(1, cfg.follow + 0.08) : cfg.follow;
+      const t = 1 - Math.pow(1 - follow, dt * 60);
+      mouse.x += (target.x - mouse.x) * t;
+      mouse.y += (target.y - mouse.y) * t;
+      const resolved = resolveObstacles(mouse, mouse.r);
+      mouse.x = resolved.x; mouse.y = resolved.y;
+    }
+
+    // ===== Умная кошка =====
+    const predict = 0.2;
+    const tx = mouse.x + (target.active ? (target.x - mouse.x) * predict : 0);
+    const ty = mouse.y + (target.active ? (target.y - mouse.y) * predict : 0);
+
+    catPathTimer -= dt;
+    if (catPathTimer <= 0) {
+      catPathTimer = 0.35;
+      catPath = findPath(cat.x, cat.y, tx, ty);
+    }
+
+    // Если есть путь — идём по нему, иначе напрямую со скольжением
+    let moveX, moveY;
+    if (catPath && catPath.length > 0) {
+      // Ищем ближайшую точку пути впереди
+      let targetPoint = catPath[0];
+      const d0 = Math.hypot(targetPoint.x - cat.x, targetPoint.y - cat.y);
+      if (d0 < GRID) {
+        catPath.shift();
+        targetPoint = catPath[0] || { x: tx, y: ty };
+      }
+      const dx = targetPoint.x - cat.x;
+      const dy = targetPoint.y - cat.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1) {
+        moveX = (dx / dist) * cat.speed * 60 * dt;
+        moveY = (dy / dist) * cat.speed * 60 * dt;
+      } else { moveX = 0; moveY = 0; }
+    } else {
+      const dx = tx - cat.x;
+      const dy = ty - cat.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 1) {
+        moveX = (dx / dist) * cat.speed * 60 * dt;
+        moveY = (dy / dist) * cat.speed * 60 * dt;
+      } else { moveX = 0; moveY = 0; }
+    }
+
+    if (moveX !== 0 || moveY !== 0) {
+      let nx = cat.x + moveX;
+      let ny = cat.y + moveY;
+      let test = resolveObstacles({ x: nx, y: ny }, cat.r);
+
+      if (Math.abs(test.x - nx) > 2 || Math.abs(test.y - ny) > 2) {
+        let testX = resolveObstacles({ x: cat.x + moveX, y: cat.y }, cat.r);
+        if (Math.abs(testX.x - (cat.x + moveX)) < 2) {
+          nx = testX.x; ny = testX.y;
+        } else {
+          let testY = resolveObstacles({ x: cat.x, y: cat.y + moveY }, cat.r);
+          nx = testY.x; ny = testY.y;
+        }
+      }
+      cat.x = nx; cat.y = ny;
+      if (Math.abs(moveX) > 0.5) cat.facingLeft = moveX < 0;
+    }
+
+    // Камера
+    const camTargetX = mouse.x - W / 2;
+    const camTargetY = mouse.y - H / 2;
+    camera.x += (camTargetX - camera.x) * 0.12;
+    camera.y += (camTargetY - camera.y) * 0.12;
+    camera.x = Math.max(0, Math.min(WORLD.w - W, camera.x));
+    camera.y = Math.max(0, Math.min(WORLD.h - H, camera.y));
+
+    // Звуки
+    squeakCooldown -= dt;
+    if (target.active && squeakCooldown <= 0) { playSqueak(); squeakCooldown = 0.35; }
+    meowCooldown -= dt;
+    if (meowCooldown <= 0) { playMeow(); meowCooldown = 2.0; }
+
+    // Сыр
+    if (cheese) {
+      const d = Math.hypot(mouse.x - cheese.x, mouse.y - cheese.y);
+      if (d < mouse.r + 20) {
+        moneyThisRun += DIFF[difficulty].cheeseBonus;
+        spawnParticles(cheese.x, cheese.y, '#ffd700', 18);
+        playCoin();
+        cheese = null;
+        cheeseTimer = 12;
+      }
+    }
+
+    // Поимка
+    const realDist = Math.hypot(mouse.x - cat.x, mouse.y - cat.y);
+    if (realDist < mouse.r + cat.r - 10) {
+      if (shieldActive) {
+        shieldActive = false;
+        for (let t = 0; t < 40; t++) {
+          const rx = 120 + Math.random() * (WORLD.w - 240);
+          const ry = 120 + Math.random() * (WORLD.h - 240);
+          if (!isBlocked(rx, ry, 40)) { mouse.x = rx; mouse.y = ry; target.x = rx; target.y = ry; break; }
+        }
+        spawnParticles(mouse.x, mouse.y, '#4ade80', 22);
+      } else {
+        gameOver();
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      particles.push({ x, y, vx: (Math.random() - 0.5) * 220, vy: (Math.random() - 0.5) * 220, life: 0.5 + Math.random() * 0.4, color });
+    }
+  }
+
+  function draw() {
+    const loc = LOCATIONS[currentLocation];
+
+    ctx.fillStyle = loc.bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = loc.grid;
+    ctx.lineWidth = 1;
+    const gridSize = 100;
+    const startX = -(camera.x % gridSize);
+    const startY = -(camera.y % gridSize);
+    for (let x = startX; x < W; x += gridSize) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = startY; y < H; y += gridSize) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    ctx.save();
+    ctx.translate(-camera.x, -camera.y);
+
+    if (currentLocation === 'field') {
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      for (let i = 0; i < 80; i++) {
+        const fx = (i * 197 + 37) % WORLD.w;
+        const fy = (i * 331 + 91) % WORLD.h;
+        ctx.beginPath(); ctx.arc(fx, fy, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let i = 0; i < 30; i++) {
+        const fx = (i * 613 + 23) % WORLD.w;
+        const fy = (i * 431 + 77) % WORLD.h;
+        ctx.fillStyle = ['#ffeb3b','#ff80ab','#ffffff'][i % 3];
+        ctx.beginPath(); ctx.arc(fx, fy, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    for (const o of loc.obstacles) drawObstacle(o);
+
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    if (cheese) {
+      ctx.font = '40px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const bob = Math.sin(performance.now() / 200) * 4;
+      ctx.fillText('🧀', cheese.x, cheese.y + bob);
+    }
+
+    if (catImgReady) {
+      const size = cat.r * 2.4;
+      ctx.save();
+      ctx.translate(cat.x, cat.y);
+      if (cat.facingLeft) ctx.scale(-1, 1);
+      const wobble = Math.sin(performance.now() / 90) * 0.08;
+      ctx.rotate(wobble);
+      ctx.drawImage(catImg, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    } else {
+      ctx.font = `${cat.r * 2}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🐱', cat.x, cat.y);
+    }
+
+    ctx.font = `${mouse.r * 2}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🐭', mouse.x, mouse.y);
+
+    if (shieldActive && gameState === 'playing') {
+      ctx.strokeStyle = 'rgba(74,222,128,0.8)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(mouse.x, mouse.y, mouse.r + 8, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    ctx.restore();
+
+    if (cheese && gameState === 'playing') {
+      const sx = cheese.x - camera.x;
+      const sy = cheese.y - camera.y;
+      if (sx < 40 || sx > W - 40 || sy < 40 || sy > H - 40) {
+        const cx = W / 2, cy = H / 2;
+        const ang = Math.atan2(sy - cy, sx - cx);
+        const rx = W / 2 - 30, ry = H / 2 - 30;
+        const px = cx + Math.cos(ang) * rx;
+        const py = cy + Math.sin(ang) * ry;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-18, -10); ctx.lineTo(-18, 10); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        ctx.font = '20px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🧀', px, py - 22);
+      }
+    }
+
+    if (target.active && gameState === 'playing') {
+      const sx = target.x - camera.x;
+      const sy = target.y - camera.y;
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, 14, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  function drawObstacle(o) {
+    if (currentLocation === 'field') {
+      if (o.type === 'tree') {
+        ctx.fillStyle = '#5d4037';
+        ctx.fillRect(o.x + o.w / 2 - 10, o.y + o.h - 20, 20, 30);
+        ctx.fillStyle = '#2e7d32';
+        ctx.beginPath(); ctx.arc(o.x + o.w / 2, o.y + o.h / 2 - 10, o.w / 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#43a047';
+        ctx.beginPath(); ctx.arc(o.x + o.w / 2 - 12, o.y + o.h / 2 - 18, o.w / 3, 0, Math.PI * 2); ctx.fill();
+      } else if (o.type === 'stump') {
+        ctx.fillStyle = '#795548';
+        ctx.beginPath(); ctx.ellipse(o.x + o.w / 2, o.y + o.h / 2, o.w / 2, o.h / 2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#4e342e'; ctx.lineWidth = 3; ctx.stroke();
+      }
+    } else if (currentLocation === 'kitchen') {
+      if (o.type === 'table') {
+        ctx.fillStyle = '#8d6e63'; ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.fillStyle = '#6d4c41'; ctx.fillRect(o.x + 10, o.y + 10, o.w - 20, o.h - 20);
+      } else if (o.type === 'fridge') {
+        ctx.fillStyle = '#eceff1'; ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 4; ctx.strokeRect(o.x, o.y, o.w, o.h);
+        ctx.fillStyle = '#90a4ae'; ctx.fillRect(o.x + o.w - 25, o.y + o.h / 2 - 30, 8, 60);
+      } else if (o.type === 'counter') {
+        ctx.fillStyle = '#ffb74d'; ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.strokeStyle = '#e65100'; ctx.lineWidth = 4; ctx.strokeRect(o.x, o.y, o.w, o.h);
+      }
+    } else if (currentLocation === 'home') {
+      if (o.type === 'sofa') {
+        ctx.fillStyle = '#5c6bc0'; ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.fillStyle = '#3f51b5'; ctx.fillRect(o.x + 10, o.y + 10, o.w - 20, o.h - 20);
+      } else if (o.type === 'tv') {
+        ctx.fillStyle = '#212121'; ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.fillStyle = '#4fc3f7'; ctx.fillRect(o.x + 10, o.y + 10, o.w - 20, o.h - 20);
+      } else if (o.type === 'desk') {
+        ctx.fillStyle = '#6d4c41'; ctx.fillRect(o.x, o.y, o.w, o.h);
+        ctx.fillStyle = '#8d6e63'; ctx.fillRect(o.x + 8, o.y + 8, o.w - 16, o.h - 16);
+      }
+    }
+  }
+
+  requestAnimationFrame(loop);
+  document.getElementById('shopBtn').style.display = 'none';
+</script>
+</body>
+</html>
